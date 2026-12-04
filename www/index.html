@@ -1,0 +1,113 @@
+<!DOCTYPE html><html lang="ru"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>Block Strike Lite</title>
+<style>
+html,body{margin:0;height:100%;background:#000;overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none;font-family:system-ui,sans-serif;color:#fff}
+#c{position:fixed;inset:0;width:100%;height:100%;image-rendering:pixelated}
+#hud{position:fixed;inset:0;pointer-events:none;font-weight:800;text-shadow:0 2px 4px #000}
+#top{position:absolute;top:calc(8px + env(safe-area-inset-top,0px));left:0;right:0;text-align:center;font-size:16px}
+#hp{position:absolute;left:14px;bottom:calc(14px + env(safe-area-inset-bottom,0px));font-size:26px;color:#ff5c5c}
+#am{position:absolute;right:14px;top:calc(34px + env(safe-area-inset-top,0px));text-align:right;font-size:18px;color:#ffd24a}
+#xh{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);font-size:26px;color:#fff;opacity:.85}
+#fl{position:absolute;inset:0;background:radial-gradient(circle,transparent 40%,#f00);opacity:0}
+#lk{position:fixed;right:0;top:0;width:55%;height:100%}
+#js{position:fixed;left:24px;bottom:calc(24px + env(safe-area-inset-bottom,0px));width:130px;height:130px;border-radius:50%;background:#fff2;border:2px solid #fff5}
+#kn{position:absolute;left:40px;top:40px;width:50px;height:50px;border-radius:50%;background:#ffc400aa}
+.b{position:fixed;border-radius:50%;border:3px solid #ffc400;background:#000a;color:#fff;font-size:24px;font-weight:900;touch-action:none}
+#fire{right:26px;bottom:calc(40px + env(safe-area-inset-bottom,0px));width:96px;height:96px;background:#ffc400cc;color:#000}
+#rl{right:140px;bottom:calc(30px + env(safe-area-inset-bottom,0px));width:60px;height:60px}
+#sw{right:34px;bottom:calc(160px + env(safe-area-inset-bottom,0px));width:60px;height:60px}
+#menu{position:fixed;inset:0;background:#000d;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:20px;z-index:5}
+#menu h1{margin:0;font-size:38px;color:#ffc400;letter-spacing:2px}#menu small{color:#fff;font-size:18px}
+#go{margin:18px;padding:16px 40px;font-size:22px;font-weight:900;border:0;border-radius:14px;background:#ffc400;color:#000}
+.h{color:#aaa;font-size:13px;max-width:420px;line-height:1.5}
+.hide{display:none!important}
+</style></head><body>
+<canvas id="c"></canvas>
+<div id="hud"><div id="top"></div><div id="am"></div><div id="hp"></div><div id="xh">+</div><div id="fl"></div></div>
+<div id="lk"></div><div id="js"><i id="kn"></i></div>
+<button class="b" id="fire">🔫</button><button class="b" id="rl">R</button><button class="b" id="sw">⇄</button>
+<div id="menu"><h1>BLOCK STRIKE <small>LITE</small></h1><p id="ms" style="font-size:18px"></p><button id="go">ИГРАТЬ</button>
+<p class="h" id="hp1">ПК: WASD — ходьба, мышь — прицел, клик — огонь, R — перезарядка, 1/2/3 — оружие, Esc — пауза.<br>Телефон: левый джойстик — ходьба, провести по правой части — прицел, 🔫 — огонь, R — перезарядка, ⇄ — смена оружия. Играй в горизонтальном режиме.</p></div>
+<script>
+const $=id=>document.getElementById(id),cv=$("c"),x=cv.getContext("2d");
+const T=("ontouchstart" in window)||matchMedia("(pointer:coarse)").matches;
+if(!T)["js","fire","rl","sw","lk"].forEach(i=>$(i).classList.add("hide"));
+const N=24,M=Array.from({length:N},(_,y)=>Array.from({length:N},(_,q)=>q==0||y==0||q==N-1||y==N-1?1:0));
+[[4,4,3,1,2],[10,3,1,4,3],[16,5,3,3,4],[5,10,1,4,3],[9,10,4,1,2],[15,12,1,5,2],[3,17,4,2,4],[11,16,3,1,3],[19,18,3,1,2],[8,20,1,2,4],[18,9,1,2,3],[12,7,2,2,2]].forEach(([a,b,w,h,c])=>{for(let i=0;i<w;i++)for(let j=0;j<h;j++)M[b+j][a+i]=c});
+const PAL=[0,[175,72,52],[62,112,190],[72,152,82],[205,172,62]];
+const WP=[{n:"Пистолет",d:28,r:.3,m:12,a:0,s:.012,t:1.1},{n:"АК-47",d:16,r:.1,m:30,a:1,s:.04,t:1.7},{n:"AWP",d:100,r:1.1,m:5,a:0,s:0,t:2.4}];
+let W=480,H=270,zb,G=null,st="menu",fh=false,keys={},best=0,gs;
+try{best=+localStorage.bsBest||0}catch(e){}
+function size(){H=270;W=Math.max(240,Math.min(640,Math.round(H*innerWidth/innerHeight)));cv.width=W;cv.height=H;zb=new Float32Array(W);gs=x.createLinearGradient(0,H/2,0,H);gs.addColorStop(0,"#3a3a40");gs.addColorStop(1,"#6a6a70")}
+addEventListener("resize",size);size();
+let AC;const tone=(f,d,ty="square",v=.1,f2)=>{try{AC=AC||new(window.AudioContext||window.webkitAudioContext)();const o=AC.createOscillator(),g=AC.createGain(),t=AC.currentTime;o.type=ty;o.frequency.setValueAtTime(f,t);if(f2)o.frequency.exponentialRampToValueAtTime(f2,t+d);g.gain.setValueAtTime(v,t);g.gain.exponentialRampToValueAtTime(.001,t+d);o.connect(g);g.connect(AC.destination);o.start(t);o.stop(t+d)}catch(e){}};
+function cast(px,py,dx,dy){let mx=px|0,my=py|0,ddx=Math.abs(1/dx),ddy=Math.abs(1/dy),sx=dx<0?-1:1,sy=dy<0?-1:1,sdx=(dx<0?px-mx:mx+1-px)*ddx,sdy=(dy<0?py-my:my+1-py)*ddy,side=0,v=0;
+for(let i=0;i<48;i++){if(sdx<sdy){sdx+=ddx;mx+=sx;side=0}else{sdy+=ddy;my+=sy;side=1}if(M[my]&&(v=M[my][mx]))break}
+const d=side?sdy-ddy:sdx-ddx;return{d:Math.max(d,.01),side,v:v||1,u:side?px+d*dx:py+d*dy}}
+const free=(a,b)=>!M[(b-.2)|0][(a-.2)|0]&&!M[(b-.2)|0][(a+.2)|0]&&!M[(b+.2)|0][(a-.2)|0]&&!M[(b+.2)|0][(a+.2)|0];
+function mv(o,dx,dy,s){const nx=o.x+dx*s,ny=o.y+dy*s;if(free(nx,o.y))o.x=nx;if(free(o.x,ny))o.y=ny}
+const BC=[[200,50,50],[60,90,200],[225,170,40],[90,170,90]];
+function spawn(){const n=Math.min(14,2+G.wave*2);for(let i=0;i<n;i++){let a,b,k=0;do{a=1.5+Math.random()*(N-3);b=1.5+Math.random()*(N-3);k++}while((!free(a,b)||Math.hypot(a-G.x,b-G.y)<9)&&k<80);G.bots.push({x:a,y:b,hp:50+G.wave*5,max:50+G.wave*5,hit:0,cd:1+Math.random(),s:Math.random()<.5?1:-1,c:BC[i%4]})}}
+function start(){G={x:2.5,y:2.5,a:.8,hp:100,w:1,mags:WP.map(w=>w.m),rel:0,cd:0,fl:0,hm:0,rec:0,dm:0,bob:0,kills:0,score:0,wave:1,wt:0,bots:[]};spawn();setSt("play")}
+function setSt(s){st=s;$("menu").classList.toggle("hide",s=="play");if(s=="play"&&!T)cv.requestPointerLock&&cv.requestPointerLock();if(s=="play")tone(500,.1)}
+function hurt(n){G.hp-=n;G.dm=.4;tone(120,.15,"sawtooth",.15,60);if(G.hp<=0){G.hp=0;try{if(G.score>best){best=G.score;localStorage.bsBest=best}}catch(e){}
+$("ms").innerHTML=`Волна ${G.wave} · убито ${G.kills} · счёт ${G.score}<br>Рекорд: ${best}`;$("go").textContent="ЕЩЁ РАЗ";G.over=1;setSt("over");document.exitPointerLock&&document.exitPointerLock()}}
+function reload(){const w=WP[G.w];if(G.rel>0||G.mags[G.w]==w.m)return;G.rel=w.t;tone(400,.1)}
+function sw(i){if(i<0||i>2||i==G.w)return;G.w=i;G.rel=0;tone(300,.05)}
+function shoot(){if(st!="play"||G.rel>0||G.cd>0)return;const w=WP[G.w];if(G.mags[G.w]<=0)return reload();G.mags[G.w]--;G.cd=w.r;G.fl=.06;G.rec=1;tone(w.d>50?90:230,.12,"sawtooth",.12,50);
+const a=G.a+(Math.random()-.5)*w.s*2,rx=Math.cos(a),ry=Math.sin(a),wd=cast(G.x,G.y,rx,ry).d;let bt=null,bd=1e9;
+G.bots.forEach(b=>{const dx=b.x-G.x,dy=b.y-G.y,al=dx*rx+dy*ry,pp=Math.abs(dx*ry-dy*rx);if(al>0&&al<wd&&pp<.32&&al<bd){bd=al;bt=b}});
+if(bt){bt.hp-=w.d;bt.hit=.12;G.hm=.15;tone(900,.05);if(bt.hp<=0){G.kills++;G.score+=100;G.bots.splice(G.bots.indexOf(bt),1);tone(500,.2,"triangle",.15,900)}}
+if(G.mags[G.w]<=0)reload()}
+function upd(dt){const g=G;g.cd-=dt;g.fl-=dt;g.hm-=dt;g.dm-=dt;g.rec=Math.max(0,g.rec-dt*6);
+if(g.rel>0){g.rel-=dt;if(g.rel<=0)g.mags[g.w]=WP[g.w].m}
+if(fh&&WP[g.w].a)shoot();
+let f=(keys.KeyW||keys.ArrowUp?1:0)-(keys.KeyS||keys.ArrowDown?1:0)+(-jy),s=(keys.KeyD?1:0)-(keys.KeyA?1:0)+jx;
+if(keys.ArrowLeft)g.a+=dt*2.2;if(keys.ArrowRight)g.a-=dt*2.2;
+const L=Math.hypot(f,s);if(L>1){f/=L;s/=L}if(L>0)g.bob+=dt*9;
+const ca=Math.cos(g.a),sa=Math.sin(g.a);mv(g,ca*f+sa*s,sa*f-ca*s,3.3*dt);
+const sp=(1.3+g.wave*.07)*dt;
+g.bots.forEach(b=>{b.hit=Math.max(0,b.hit-dt);b.cd-=dt;const dx=g.x-b.x,dy=g.y-b.y,d=Math.hypot(dx,dy)||1,los=cast(b.x,b.y,dx/d,dy/d).d>d;
+if(los&&d<14){if(d>5)mv(b,dx/d,dy/d,sp);else if(d<3)mv(b,-dx/d,-dy/d,sp);else mv(b,-dy/d*b.s,dx/d*b.s,sp);
+if(b.cd<=0&&d<13){b.cd=.8+Math.random()*.9;if(Math.random()<Math.max(.12,.55-d*.035))hurt(4+(Math.random()*5|0));else tone(300,.05,"square",.03)}}
+else mv(b,dx/d,dy/d,sp*.8);if(Math.random()<dt*.6)b.s=-b.s;g.bots.forEach(o=>{if(o!==b){const q=b.x-o.x,w=b.y-o.y,e=Math.hypot(q,w);if(e<.5&&e>0)mv(b,q/e,w/e,sp)}})});
+if(!g.bots.length){g.wt+=dt;if(g.wt>2.5){g.wt=0;g.wave++;g.hp=Math.min(100,g.hp+25);spawn()}}}
+function render(){const g=G,ca=Math.cos(g.a),sa=Math.sin(g.a),pl=.66,px=sa*pl,py=-ca*pl;
+x.fillStyle="#7db7ff";x.fillRect(0,0,W,H/2);x.fillStyle=gs;x.fillRect(0,H/2,W,H/2);
+for(let c=0;c<W;c++){const k=2*c/W-1,r=cast(g.x,g.y,ca+px*k,sa+py*k);zb[c]=r.d;const h=H/r.d,fg=Math.max(.2,1-r.d/18)*(r.side?.78:1),p=PAL[r.v],fr=r.u%1,ln=(fr<.04||fr>.96)?.78:1;
+x.fillStyle=`rgb(${p[0]*fg*ln|0},${p[1]*fg*ln|0},${p[2]*fg*ln|0})`;x.fillRect(c,(H-h)/2,1,h)}
+const iv=1/(px*sa-ca*py);
+g.bots.slice().sort((a,b)=>Math.hypot(b.x-g.x,b.y-g.y)-Math.hypot(a.x-g.x,a.y-g.y)).forEach(b=>{const dx=b.x-g.x,dy=b.y-g.y,tx=iv*(sa*dx-ca*dy),ty=iv*(-py*dx+px*dy);if(ty<.15)return;
+const sx=W/2*(1+tx/ty),h=H/ty*.9,w=h*.5,t=H/2-h/2+h*.05,f=b.hit>0?2:Math.max(.35,1-ty/18),C=(r,g2,bl)=>`rgb(${r*f|0},${g2*f|0},${bl*f|0})`;
+const x0=Math.max(0,Math.floor(sx-w/2)),x1=Math.min(W,Math.ceil(sx+w/2)),Y=q=>t+h*q,tc=b.c;
+for(let c=x0;c<x1;c++){if(ty>=zb[c])continue;const u=(c-sx+w/2)/w;
+x.fillStyle=C(235,190,150);x.fillRect(c,Y(.06),1,h*.19);x.fillStyle=C(60,40,30);x.fillRect(c,t,1,h*.07);
+if((u>.2&&u<.34)||(u>.66&&u<.8)){x.fillStyle="#222";x.fillRect(c,Y(.13),1,Math.max(1,h*.035))}
+x.fillStyle=(u<.16||u>.84)?C(tc[0]*.7,tc[1]*.7,tc[2]*.7):C(...tc);x.fillRect(c,Y(.25),1,h*.37);
+if(u<.47||u>.53){x.fillStyle=C(40,50,90);x.fillRect(c,Y(.62),1,h*.38)}
+if(u>.62&&u<.98){x.fillStyle=C(50,50,55);x.fillRect(c,Y(.38),1,h*.06)}}
+if(b.hp<b.max){x.fillStyle="#400";x.fillRect(sx-w/2,t-5,w,3);x.fillStyle="#3c3";x.fillRect(sx-w/2,t-5,w*b.hp/b.max,3)}});
+const bx=W/2+Math.sin(g.bob)*4,by=H-8+Math.abs(Math.cos(g.bob))*3+g.rec*10+(g.rel>0?20:0),wi=g.w==2?30:g.w==1?22:14;
+x.fillStyle="#e8b98a";x.fillRect(bx-4,by-14,10,14);x.fillStyle="#2b2b30";x.fillRect(bx-wi/2,by-34,wi,24);x.fillStyle="#555";x.fillRect(bx-3,by-52-(g.w==2?14:0),6,22+(g.w==2?14:0));
+if(g.fl>0){x.fillStyle="#ffd24a";x.fillRect(bx-7,by-62-(g.w==2?14:0),14,12)}
+if(g.hm>0){x.fillStyle="#fff";x.fillRect(W/2-1,H/2-8,2,5);x.fillRect(W/2-1,H/2+4,2,5);x.fillRect(W/2-9,H/2-1,5,2);x.fillRect(W/2+5,H/2-1,5,2)}}
+function hud(){if(!G)return;const g=G,w=WP[g.w];$("hp").textContent="❤ "+Math.ceil(g.hp);$("top").textContent=`Волна ${g.wave} · Боты: ${g.bots.length} · Убито: ${g.kills} · Счёт: ${g.score}`+(g.bots.length?"":" · следующая волна...");
+$("am").textContent=w.n+"  "+(g.rel>0?"перезарядка...":g.mags[g.w]+"/"+w.m);$("fl").style.opacity=Math.max(0,g.dm)}
+let jx=0,jy=0,last=0;
+function loop(t){requestAnimationFrame(loop);const dt=Math.min(.05,(t-last)/1000);last=t;if(G){if(st=="play")upd(dt);render();hud()}}
+requestAnimationFrame(loop);
+$("go").onclick=()=>{if(st=="pause")setSt("play");else start()};
+onkeydown=e=>{keys[e.code]=1;if(st!="play")return;if(e.code=="KeyR")reload();if(e.code=="Digit1")sw(0);if(e.code=="Digit2")sw(1);if(e.code=="Digit3")sw(2)};onkeyup=e=>keys[e.code]=0;
+cv.onmousedown=e=>{if(T)return;if(st=="play"){if(document.pointerLockElement!==cv)cv.requestPointerLock();fh=true;shoot()}};onmouseup=()=>fh=false;
+onmousemove=e=>{if(st=="play"&&document.pointerLockElement===cv)G.a-=e.movementX*.0025};
+document.onpointerlockchange=()=>{if(!document.pointerLockElement&&st=="play"&&!T){$("ms").textContent="Пауза";$("go").textContent="ПРОДОЛЖИТЬ";setSt("pause")}};
+const js=$("js"),kn=$("kn");let jid=null;
+js.onpointerdown=e=>{jid=e.pointerId;js.setPointerCapture(jid);jm(e)};js.onpointermove=e=>{if(e.pointerId==jid)jm(e)};js.onpointerup=js.onpointercancel=()=>{jid=null;jx=jy=0;kn.style.left=kn.style.top="40px"};
+function jm(e){const r=js.getBoundingClientRect();let dx=e.clientX-r.left-65,dy=e.clientY-r.top-65;const d=Math.hypot(dx,dy),m=55;if(d>m){dx*=m/d;dy*=m/d}kn.style.left=40+dx+"px";kn.style.top=40+dy+"px";jx=dx/m;jy=dy/m}
+let lid=null,lx=0;const lk=$("lk");
+lk.onpointerdown=e=>{lid=e.pointerId;lk.setPointerCapture(lid);lx=e.clientX};lk.onpointermove=e=>{if(e.pointerId==lid&&G&&st=="play"){G.a-=(e.clientX-lx)*.007;lx=e.clientX}};lk.onpointerup=lk.onpointercancel=()=>lid=null;
+$("fire").onpointerdown=e=>{e.preventDefault();fh=true;shoot()};$("fire").onpointerup=$("fire").onpointercancel=()=>fh=false;
+$("rl").onpointerdown=()=>st=="play"&&reload();$("sw").onpointerdown=()=>st=="play"&&sw((G.w+1)%3);
+$("ms").textContent=best?"Твой рекорд: "+best:"Отбивайся от волн ботов!";
+</script></body></html>
